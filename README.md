@@ -5,7 +5,7 @@
 <p align="center">A CAN traffic simulator with a web UI. A Linux box stands in for equipment that is not on the bench.</p>
 
 > [!NOTE]
-> **Disclaimer:** CANdy was built with the help and assistance of a small artificial intelligence army. They worked tirelessly, asked for no snacks, and only occasionally tried to add CAN FD. If that is not your cup of tea, my sincerest apologies. The frames are real either way.
+> **Disclaimer:** CANdy was forged with the assistance of a small but loyal legion of robots. They worked tirelessly, asked for no snacks, and only occasionally tried to add CAN FD. If that is not your cup of tea, my sincerest apologies. The frames are real either way.
 
 ---
 
@@ -55,12 +55,46 @@ CANdy needs the `CAP_NET_ADMIN` and `CAP_NET_RAW` capabilities, not full root. T
 
 ### Install on Fedora (x86-64)
 
+Install the build tools and clone the repository:
+
 ```bash
-make rpm                                     # builds in a Fedora container if not on Fedora
-sudo dnf install ./dist/candy-*.rpm
+sudo dnf install -y git golang nodejs npm rpm-build systemd-rpm-macros
+git clone https://github.com/selvedge/candy.git
+cd candy
 ```
 
-The service starts on port 8080 as the `candy` user, with its data in `/var/lib/candy` and its settings in `/etc/candy/candy.conf`. Nothing is transmitted until someone starts a run. Upgrading or removing the package leaves your equipment and scenario files in place; `/usr/libexec/candy/candy-purge` deletes them.
+To try it without installing anything, run `make run` for the simulator, or build and run it straight from the checkout on real interfaces:
+
+```bash
+export GOTOOLCHAIN=auto
+make linux
+sudo ./bin/candy-linux-amd64 -driver socketcan -data ./data
+```
+
+Build the RPM, install it and start the service:
+
+```bash
+make rpm                                     # builds natively on Fedora, in a Fedora container elsewhere
+sudo dnf install ./dist/candy-*.rpm
+sudo systemctl enable --now candy
+systemctl status candy
+journalctl -u candy -f                       # follow the logs
+```
+
+The service runs as the unprivileged `candy` user, with its data in `/var/lib/candy` and its settings in `/etc/candy/candy.conf`. After changing the settings, run `sudo systemctl restart candy`. Nothing is transmitted until someone starts a run.
+
+Open `http://<host>:8080`. To reach it from other machines on the lab network, open the port:
+
+```bash
+sudo firewall-cmd --add-port=8080/tcp --permanent && sudo firewall-cmd --reload
+```
+
+USB adapters appear on the **Interfaces** page when plugged in. CANdy sets the bitrate and brings the link up itself. To check the traffic from outside CANdy, install `can-utils` and run `candump can1`.
+
+Upgrading or removing the package leaves your equipment and scenario files in place. To delete them, run `sudo /usr/libexec/candy/candy-purge` before `sudo dnf remove candy`.
+
+> [!TIP]
+> Fedora's `golang` package can be older than the Go 1.26 that CANdy needs. `make rpm` sets `GOTOOLCHAIN=auto`, so Go downloads 1.26 by itself. For `make linux` or `make test`, run `export GOTOOLCHAIN=auto` first. If `modprobe vxcan` or `modprobe vcan` fails, run `sudo dnf install kernel-modules`.
 
 ## Configuration
 
