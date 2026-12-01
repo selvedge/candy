@@ -1,0 +1,32 @@
+[Unit]
+Description=Candy CAN traffic simulator
+After=network.target
+
+[Service]
+Type=simple
+User=candy
+Group=candy
+Environment=CANDY_DATA=/var/lib/candy
+EnvironmentFile=-/etc/candy/candy.conf
+ExecStart=/usr/bin/candy
+Restart=on-failure
+RestartSec=2
+
+# Not root (NF-8). Only what is needed to configure CAN interfaces and open
+# raw CAN sockets.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=yes
+
+StateDirectory=candy
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_CAN AF_NETLINK AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

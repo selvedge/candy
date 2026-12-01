@@ -1,0 +1,557 @@
+openapi: 3.0.3
+info:
+  title: Candy API
+  version: 0.1.0
+  description: |
+    Contract between the Candy back end and the React front end.
+
+    All request and response bodies are JSON. All integers (identifiers, byte
+    values) are plain JSON numbers; the UI formats them as hex.
+
+    Every non-GET request must carry `Content-Type: application/json`, with or
+    without a body; anything else is refused with 415. Request bodies are
+    decoded strictly: an unknown field is a 400.
+
+    Every error response has the shape of `Error`. Status codes used:
+    400 malformed request, 404 unknown key, 409 conflict (stale version,
+    referenced, locked by the active run, run already active, cannot start),
+    422 validation failure (`field` names the failing field), 502 a CAN send or
+    interface operation failed.
+
+    ## WebSocket: GET /api/ws
+
+    The server pushes JSON text messages; the client sends nothing. Each message
+    has a `type`:
+
+    * `state`: `StateMessage`. Sent on connect and whenever run state, interface
+      state or the client count changes (at most 5 per second).
+    * `bus`: `BusMessage`. Sent 5 times per second. Carries the complete grouped
+      rx/tx tables per interface (replace, do not merge) plus the trace frames
+      that arrived since the previous message (append to a bounded buffer).
+    * `defs`: `{ "type": "defs" }`. An equipment, scenario or pin definition
+      changed on the server; refetch lists.
+servers:
+  - url: /
+paths:
+  /api/equipment:
+    get:
+      summary: List the equipment library (re-read from disk on every call)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/EquipmentDoc" } }
+    post:
+      summary: Create an equipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [equipment]
+              properties:
+                equipment: { $ref: "#/components/schemas/Equipment" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/EquipmentDoc" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/equipment/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EquipmentDoc" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Save an equipment. Refused with 409 when `version` is stale (MU-4) or the equipment is in the running scenario.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, equipment]
+              properties:
+                version: { type: string }
+                equipment: { $ref: "#/components/schemas/Equipment" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EquipmentDoc" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete. Refused with 409 when a scenario references it; `scenarios` names them (EQ-6).
+      responses:
+        "204": { description: Deleted }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/equipment/{id}/duplicate:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DuplicateRequest" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/EquipmentDoc" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/scenarios:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ScenarioDoc" } }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scenario]
+              properties:
+                scenario: { $ref: "#/components/schemas/Scenario" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioDoc" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/scenarios/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioDoc" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      summary: Save a scenario. 409 when stale or currently running.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, scenario]
+              properties:
+                version: { type: string }
+                scenario: { $ref: "#/components/schemas/Scenario" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioDoc" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      responses:
+        "204": { description: Deleted }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/scenarios/{id}/duplicate:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DuplicateRequest" }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/ScenarioDoc" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/interfaces:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Interface" } }
+  /api/interfaces/{name}:
+    parameters: [{ $ref: "#/components/parameters/name" }]
+    delete:
+      summary: Remove the pin of an absent adapter (IF-14). 409 when present or used by the active run.
+      responses:
+        "204": { description: Removed }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/interfaces/{name}/name:
+    parameters: [{ $ref: "#/components/parameters/name" }]
+    put:
+      summary: Rename a pinned name. Updates every scenario that uses it (IF-14).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Interface" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/interfaces/{name}/config:
+    parameters: [{ $ref: "#/components/parameters/name" }]
+    put:
+      summary: Take the interface down, apply the bitrate, bring it back up (IF-8).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterfaceConfig" }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Interface" } } } }
+        "502": { $ref: "#/components/responses/Error" }
+  /api/interfaces/{name}/{action}:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - name: action
+        in: path
+        required: true
+        schema: { type: string, enum: [up, down, restart] }
+    post:
+      summary: Recovery controls (IF-9)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Interface" } } } }
+        "502": { $ref: "#/components/responses/Error" }
+  /api/interfaces/{name}/stats/clear:
+    parameters: [{ $ref: "#/components/parameters/name" }]
+    post:
+      summary: Clear rx and tx statistics for the interface (MON-6)
+      responses:
+        "204": { description: Cleared }
+  /api/run:
+    get:
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+  /api/run/start:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [scenario_id], properties: { scenario_id: { type: string } } }
+      responses:
+        "200": { description: Started, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/run/stop:
+    post:
+      summary: Stop the run (also the stop-all control). Idempotent.
+      responses:
+        "200": { description: Stopped, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+  /api/run/save:
+    post:
+      summary: Save current option byte values and interface bindings back to the scenario file (RUN-9)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/run/reset:
+    post:
+      summary: Reset option byte values and interface bindings to the saved scenario (RUN-9)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/run/equipment/{eq}/{action}:
+    parameters:
+      - $ref: "#/components/parameters/eq"
+      - name: action
+        in: path
+        required: true
+        schema: { type: string, enum: [pause, resume] }
+    post:
+      summary: Pause or resume every cyclic message of one equipment (RUN-4)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/run/equipment/{eq}/interface:
+    parameters: [{ $ref: "#/components/parameters/eq" }]
+    put:
+      summary: Move an equipment to another interface during the run (IF-11)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [interface], properties: { interface: { type: string, description: Pinned name } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/run/messages/{eq}/{msg}/{action}:
+    parameters:
+      - $ref: "#/components/parameters/eq"
+      - $ref: "#/components/parameters/msg"
+      - name: action
+        in: path
+        required: true
+        schema: { type: string, enum: [pause, resume, send] }
+    post:
+      summary: Pause/resume a cyclic message (RUN-4) or send an on-demand message once (RUN-6)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /api/run/messages/{eq}/{msg}/bytes/{index}:
+    parameters:
+      - $ref: "#/components/parameters/eq"
+      - $ref: "#/components/parameters/msg"
+      - name: index
+        in: path
+        required: true
+        schema: { type: integer }
+    put:
+      summary: Select another named value for an option byte (RUN-5)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [value], properties: { value: { type: integer } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RunState" } } } }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/raw:
+    post:
+      summary: Send one raw frame on an interface (RUN-7). Allowed whether or not a run is active.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RawFrame" }
+      responses:
+        "204": { description: Sent }
+        "422": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+components:
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string } }
+    name: { name: name, in: path, required: true, description: Pinned interface name, schema: { type: string } }
+    eq: { name: eq, in: path, required: true, description: Equipment id, schema: { type: string } }
+    msg: { name: msg, in: path, required: true, description: Message id, schema: { type: string } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: Human-readable message }
+        field: { type: string, description: "Failing field path, e.g. messages[0].length" }
+        scenarios: { type: array, items: { type: string }, description: Names of scenarios that block a delete }
+    DuplicateRequest:
+      type: object
+      properties:
+        id: { type: string, description: "Slug for the copy. Default: <id>-copy, made unique." }
+        name: { type: string, description: "Default: <name> copy" }
+    Option:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string }
+        value: { type: integer, minimum: 0, maximum: 255 }
+    Byte:
+      type: object
+      required: [value]
+      properties:
+        value: { type: integer, minimum: 0, maximum: 255 }
+        label: { type: string }
+        options: { type: array, items: { $ref: "#/components/schemas/Option" }, description: Presence (non-empty) makes this an option byte }
+    Message:
+      type: object
+      required: [id, name, base_id, extended, length, default_mode, payload]
+      properties:
+        id: { type: string, description: "slug: lowercase letters, digits, hyphen, underscore" }
+        name: { type: string }
+        base_id: { type: integer }
+        extended: { type: boolean }
+        uses_node_id: { type: boolean, default: false }
+        length: { type: integer, minimum: 0, maximum: 8 }
+        default_mode: { type: string, enum: [cyclic, on_demand] }
+        default_interval_ms: { type: integer, minimum: 10 }
+        payload: { type: array, items: { $ref: "#/components/schemas/Byte" } }
+    Equipment:
+      type: object
+      required: [id, name, messages]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        protocol: { type: string, description: "Free text naming the protocol, e.g. CANopen, CAN Custom" }
+        node_id: { type: integer, nullable: true }
+        node_id_shift: { type: integer, default: 0 }
+        node_id_width: { type: integer, default: 8 }
+        messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
+    EquipmentDoc:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string }
+        version: { type: string, description: Opaque content hash; send it back on PUT }
+        equipment: { $ref: "#/components/schemas/Equipment" }
+        resolved_ids: { type: object, additionalProperties: { type: integer }, description: message id -> resolved transmit identifier }
+        used_by: { type: array, items: { type: string }, description: Scenario ids referencing this equipment }
+        locked: { type: boolean, description: True while part of the running scenario; not editable }
+        error: { type: string, description: Set (and equipment absent) when the file on disk is invalid }
+    ScenarioInterface:
+      type: object
+      required: [name, bitrate]
+      properties:
+        name: { type: string, description: Pinned name }
+        bitrate: { type: integer, description: Nominal bitrate in bit/s }
+    ScenarioMessage:
+      type: object
+      properties:
+        mode: { type: string, enum: [cyclic, on_demand, disabled] }
+        interval_ms: { type: integer, minimum: 10 }
+        overrides: { type: object, additionalProperties: { type: integer }, description: "byte index (as string key) -> starting value" }
+    ScenarioEquipment:
+      type: object
+      required: [equipment_id, interface]
+      properties:
+        equipment_id: { type: string }
+        interface: { type: string }
+        messages: { type: object, additionalProperties: { $ref: "#/components/schemas/ScenarioMessage" } }
+    Scenario:
+      type: object
+      required: [id, name, interfaces, equipment]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        interfaces: { type: array, items: { $ref: "#/components/schemas/ScenarioInterface" } }
+        equipment: { type: array, items: { $ref: "#/components/schemas/ScenarioEquipment" } }
+    Issue:
+      type: object
+      required: [message]
+      properties:
+        field: { type: string }
+        message: { type: string }
+    ScenarioDoc:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string }
+        version: { type: string }
+        scenario: { $ref: "#/components/schemas/Scenario" }
+        errors: { type: array, items: { $ref: "#/components/schemas/Issue" }, description: Problems that prevent a start (missing equipment/message, bad override ...) }
+        warnings: { type: array, items: { type: string }, description: e.g. duplicate cyclic identifiers }
+        missing_interfaces: { type: array, items: { type: string }, description: Bound pinned names that are not currently present (SC-9) }
+        locked: { type: boolean, description: True while this scenario is running }
+        error: { type: string, description: Set (and scenario absent) when the file cannot be parsed }
+    InterfaceConfig:
+      type: object
+      required: [bitrate]
+      properties:
+        bitrate: { type: integer }
+    Interface:
+      type: object
+      required: [name, present, state, identity_kind, identity]
+      properties:
+        name: { type: string, description: Pinned name }
+        kernel_name: { type: string, description: Current kernel name; empty when absent }
+        present: { type: boolean }
+        identity_kind: { type: string, enum: [usb-serial, usb-port, device-path, vcan, sim] }
+        identity: { type: string }
+        by_port: { type: boolean, description: Pinned by USB port, no unique serial; show a warning marker }
+        adapter_type: { type: string, description: "Driver / kind, e.g. gs_usb, vcan, sim" }
+        state: { type: string, enum: [up, down, error-warning, error-passive, bus-off, absent] }
+        bitrate: { type: integer }
+        configurable: { type: boolean, description: False when bitrates cannot be set (vcan) }
+        tx_errors: { type: integer }
+        rx_errors: { type: integer }
+        fps_in: { type: number }
+        fps_out: { type: number }
+        equipment: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } } }, description: Equipment of the active run assigned here }
+        fault: { type: string, description: Last fault reported for this interface during the run (IF-5) }
+    RunOptionByte:
+      type: object
+      required: [index, value, options]
+      properties:
+        index: { type: integer }
+        label: { type: string }
+        value: { type: integer }
+        saved_value: { type: integer, description: Value the saved scenario starts with }
+        options: { type: array, items: { $ref: "#/components/schemas/Option" } }
+    RunMessage:
+      type: object
+      required: [id, name, resolved_id, extended, length, mode, payload]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        resolved_id: { type: integer }
+        extended: { type: boolean }
+        length: { type: integer }
+        mode: { type: string, enum: [cyclic, on_demand] }
+        interval_ms: { type: integer }
+        paused: { type: boolean }
+        payload: { type: array, items: { type: integer }, description: Current payload bytes }
+        option_bytes: { type: array, items: { $ref: "#/components/schemas/RunOptionByte" } }
+        send_count: { type: integer, description: Frames sent this run }
+        error: { type: string, description: Last transmit failure, cleared on the next success (NF-6) }
+    RunEquipment:
+      type: object
+      required: [id, name, interface, messages]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        interface: { type: string, description: Pinned name it is currently bound to }
+        saved_interface: { type: string }
+        messages: { type: array, items: { $ref: "#/components/schemas/RunMessage" } }
+    RunState:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+        scenario_id: { type: string }
+        scenario_name: { type: string }
+        started_at: { type: string, format: date-time }
+        dirty: { type: boolean, description: Runtime values differ from the saved scenario }
+        warnings: { type: array, items: { type: string } }
+        equipment: { type: array, items: { $ref: "#/components/schemas/RunEquipment" } }
+    RawFrame:
+      type: object
+      required: [interface, id, data]
+      properties:
+        interface: { type: string, description: Pinned name }
+        id: { type: integer }
+        extended: { type: boolean }
+        data: { type: string, description: "Hex bytes, spaces optional, e.g. '01 02 FF'" }
+    StateMessage:
+      type: object
+      required: [type, clients, run, interfaces]
+      properties:
+        type: { type: string, enum: [state] }
+        clients: { type: integer, description: Connected browsers (MU-3) }
+        run: { $ref: "#/components/schemas/RunState" }
+        interfaces: { type: array, items: { $ref: "#/components/schemas/Interface" } }
+        raw_history: { type: object, additionalProperties: { type: array, items: { $ref: "#/components/schemas/RawFrame" } }, description: "pinned name -> last ten raw frames sent, newest first" }
+    BusRow:
+      type: object
+      required: [id, extended, length, data, count]
+      properties:
+        id: { type: integer }
+        extended: { type: boolean }
+        length: { type: integer }
+        data: { type: string, description: "Latest data, uppercase hex, space separated" }
+        count: { type: integer }
+        cycle_ms: { type: number, description: Measured cycle time; 0 until two frames seen }
+        age_ms: { type: number, description: Time since last seen }
+    TraceEntry:
+      type: object
+      required: [t, kind]
+      properties:
+        t: { type: number, description: Unix time in milliseconds (fractional) }
+        kind: { type: string, enum: [rx, tx, error, state] }
+        id: { type: integer }
+        extended: { type: boolean }
+        data: { type: string, description: Uppercase hex, space separated }
+        text: { type: string, description: Description for error and state entries }
+    BusInterface:
+      type: object
+      required: [rx, tx, trace]
+      properties:
+        rx: { type: array, items: { $ref: "#/components/schemas/BusRow" } }
+        tx: { type: array, items: { $ref: "#/components/schemas/BusRow" } }
+        trace: { type: array, items: { $ref: "#/components/schemas/TraceEntry" }, description: New entries since the last message, oldest first }
+        trace_dropped: { type: integer, description: Entries discarded server-side since the last message because of load }
+        fps_in: { type: number }
+        fps_out: { type: number }
+    BusMessage:
+      type: object
+      required: [type, interfaces]
+      properties:
+        type: { type: string, enum: [bus] }
+        interfaces: { type: object, additionalProperties: { $ref: "#/components/schemas/BusInterface" }, description: Keyed by pinned name }
