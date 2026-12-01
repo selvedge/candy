@@ -13,10 +13,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"candy/internal/api"
-	"candy/internal/engine"
-	"candy/internal/store"
-	"candy/internal/testbus"
+	"github.com/selvedge/candy/internal/api"
+	"github.com/selvedge/candy/internal/engine"
+	"github.com/selvedge/candy/internal/store"
+	"github.com/selvedge/candy/internal/testbus"
 )
 
 type env struct {

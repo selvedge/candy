@@ -15,11 +15,11 @@ import (
 	"syscall"
 	"time"
 
-	"candy/internal/api"
-	"candy/internal/can"
-	"candy/internal/engine"
-	"candy/internal/store"
-	"candy/web"
+	"github.com/selvedge/candy/internal/api"
+	"github.com/selvedge/candy/internal/can"
+	"github.com/selvedge/candy/internal/engine"
+	"github.com/selvedge/candy/internal/store"
+	"github.com/selvedge/candy/web"
 )
 
 var version = "dev"

@@ -10,7 +10,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"candy/internal/engine"
+	"github.com/selvedge/candy/internal/engine"
 )
 
 // publishInterval caps pushes at five per second (6.4), whatever the bus load.

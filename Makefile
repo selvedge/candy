@@ -1,7 +1,7 @@
 VERSION := $(shell cat VERSION)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 
-.PHONY: all web build linux run test test-short test-vcan rpm clean
+.PHONY: all web build linux run test test-short test-vcan rpm docs clean
 
 all: build
 
@@ -38,6 +38,10 @@ test-vcan:
 
 rpm:
 	scripts/build-rpm.sh
+
+# Render docs/specification.md to docs/specification.pdf (needs Node and Chrome).
+docs:
+	scripts/build-docs.sh
 
 clean:
 	rm -rf bin dist

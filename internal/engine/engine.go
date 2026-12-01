@@ -13,8 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"candy/internal/can"
-	"candy/internal/store"
+	"github.com/selvedge/candy/internal/can"
+	"github.com/selvedge/candy/internal/store"
 )
 
 // Error is a refusal the API reports to the operator. Status follows HTTP:

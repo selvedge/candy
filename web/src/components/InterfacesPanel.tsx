@@ -153,7 +153,7 @@ function InterfaceCard({ iface, all, equipment }: { iface: Interface; all: Inter
   }
 
   return (
-    <div className={cn('rounded-md border bg-white', iface.present ? 'border-slate-200' : 'border-dashed border-slate-300')}>
+    <div className={cn('overflow-hidden rounded-lg border bg-white shadow-sm', iface.present ? 'border-slate-200' : 'border-dashed border-slate-300')}>
       <div className={cn('flex flex-wrap items-start gap-x-4 gap-y-2 px-3 py-2', !iface.present && 'opacity-60')}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">

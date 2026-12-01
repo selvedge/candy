@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"candy/internal/can"
-	"candy/internal/store"
+	"github.com/selvedge/candy/internal/can"
+	"github.com/selvedge/candy/internal/store"
 )
 
 type run struct {

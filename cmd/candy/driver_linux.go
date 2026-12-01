@@ -2,7 +2,7 @@
 
 package main
 
-import "candy/internal/can"
+import "github.com/selvedge/candy/internal/can"
 
 const defaultDriver = "socketcan"
 

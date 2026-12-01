@@ -4,6 +4,7 @@ import { ConfirmHost } from './components/ui/confirm-dialog'
 import { Toaster } from './components/ui/toaster'
 import { TooltipProvider } from './components/ui/tooltip'
 import { EquipmentPage } from './pages/EquipmentPage'
+import { InterfacesPage } from './pages/InterfacesPage'
 import { RunPage } from './pages/RunPage'
 import { ScenariosPage } from './pages/ScenariosPage'
 import { useApp } from './store/app'
@@ -19,6 +20,7 @@ export function App() {
             <Route path="/equipment/:id?" element={<EquipmentPage />} />
             <Route path="/scenarios/:id?" element={<ScenariosPage />} />
             <Route path="/run" element={<RunPage />} />
+            <Route path="/interfaces" element={<InterfacesPage />} />
             <Route path="*" element={<Navigate to={active ? '/run' : '/scenarios'} replace />} />
           </Routes>
         </main>

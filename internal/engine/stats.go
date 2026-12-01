@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"candy/internal/can"
+	"github.com/selvedge/candy/internal/can"
 )
 
 // tracePending bounds the trace entries held per interface between two

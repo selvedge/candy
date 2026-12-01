@@ -5,7 +5,7 @@ package main
 import (
 	"errors"
 
-	"candy/internal/can"
+	"github.com/selvedge/candy/internal/can"
 )
 
 // SocketCAN exists only on Linux. Elsewhere Candy runs on the simulator.

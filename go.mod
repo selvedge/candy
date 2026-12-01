@@ -1,4 +1,4 @@
-module candy
+module github.com/selvedge/candy
 
 go 1.26.0
 

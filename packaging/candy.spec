@@ -7,7 +7,8 @@ Name:           candy
 Version:        %{_candy_version}
 Release:        1%{?dist}
 Summary:        CAN and CAN FD traffic simulator with a web interface
-License:        Proprietary
+License:        MIT
+URL:            https://github.com/selvedge/candy
 ExclusiveArch:  x86_64
 BuildRequires:  systemd-rpm-macros
 Requires(pre):  shadow-utils
@@ -27,6 +28,8 @@ install -D -m 0644 %{_candy_stage}/candy.service  %{buildroot}%{_unitdir}/candy.
 install -D -m 0644 %{_candy_stage}/candy.conf     %{buildroot}%{_sysconfdir}/candy/candy.conf
 install -D -m 0755 %{_candy_stage}/candy-purge    %{buildroot}%{_libexecdir}/candy/candy-purge
 install -D -m 0644 %{_candy_stage}/openapi.yaml   %{buildroot}%{_docdir}/candy/openapi.yaml
+install -D -m 0644 %{_candy_stage}/README.md      %{buildroot}%{_docdir}/candy/README.md
+install -D -m 0644 %{_candy_stage}/LICENSE        %{buildroot}%{_licensedir}/candy/LICENSE
 install -d -m 0750 %{buildroot}%{_sharedstatedir}/candy
 
 %pre
@@ -59,6 +62,8 @@ fi
 %{_libexecdir}/candy/candy-purge
 %dir %{_docdir}/candy
 %doc %{_docdir}/candy/openapi.yaml
+%doc %{_docdir}/candy/README.md
+%license %{_licensedir}/candy/LICENSE
 # The data directory is owned, its contents are not: upgrade and removal leave
 # equipment and scenario files in place (NF-15).
 %dir %attr(0750,candy,candy) %{_sharedstatedir}/candy

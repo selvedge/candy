@@ -15,7 +15,7 @@ native() {
     trap 'rm -rf "$stage"' EXIT
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
         -ldflags "-s -w -X main.version=${VERSION}" -o "$stage/candy" ./cmd/candy
-    cp packaging/candy.service packaging/candy.conf packaging/candy-purge api/openapi.yaml "$stage/"
+    cp packaging/candy.service packaging/candy.conf packaging/candy-purge api/openapi.yaml README.md LICENSE "$stage/"
     echo "==> rpm"
     top="$stage/rpmbuild"
     mkdir -p dist

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"candy/internal/can"
-	"candy/internal/engine"
-	"candy/internal/store"
-	"candy/internal/testbus"
+	"github.com/selvedge/candy/internal/can"
+	"github.com/selvedge/candy/internal/engine"
+	"github.com/selvedge/candy/internal/store"
+	"github.com/selvedge/candy/internal/testbus"
 )
 
 // ---- fixtures ----

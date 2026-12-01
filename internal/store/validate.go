@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"sort"
 
-	"candy/internal/can"
+	"github.com/selvedge/candy/internal/can"
 )
 
 // FieldError is a validation failure that names the failing field (EQ-7).

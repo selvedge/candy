@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"candy/internal/can"
+	"github.com/selvedge/candy/internal/can"
 )
 
 // Bus is a driver plus the interfaces created for one test.

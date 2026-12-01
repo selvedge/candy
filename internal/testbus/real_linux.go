@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"candy/internal/can"
+	"github.com/selvedge/candy/internal/can"
 )
 
 var seq atomic.Int32

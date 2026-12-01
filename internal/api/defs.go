@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"candy/internal/engine"
-	"candy/internal/store"
+	"github.com/selvedge/candy/internal/engine"
+	"github.com/selvedge/candy/internal/store"
 )
 
 // ---- equipment ----
